@@ -626,6 +626,7 @@ html,
   line-height: 1.4;
 }
 
+
 /* the SDG 11 intro fills its column, image flush with the line above */
 .about__intro .about__body {
   max-width: none;
