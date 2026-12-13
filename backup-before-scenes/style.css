@@ -1,0 +1,656 @@
+/* ==========================================================================
+   NEST — swarm
+   ========================================================================== */
+
+/* ---------- Fonts ---------- */
+
+/* JBT-1 from the font/ folder, used for the About panel headings */
+@font-face {
+  font-family: "JBT-1";
+  src: url("font/JBT_1.otf") format("opentype");
+  font-display: swap;
+}
+
+/* ---------- Base ---------- */
+
+html{
+  margin: 0;
+  /* background: rgb(254, 255, 240); */
+  cursor: url("assets/mouse-cursor.png") 6 4, auto;
+  width: 10px;
+  height: auto;
+}
+
+body {
+  /* scroll room for the scenes. sketch.js sets the real height to fit the scenes on the page
+     (see TOTAL there); this is only the starting value. */
+  height: 500vh;
+
+  /* no text selection / callout menu when a finger presses and holds on the canvas */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- Cursor ---------- */
+
+/* the mouse cursor is assets/mouse-cursor.png; its centre (42 37) is the click point */
+
+/* ---------- Scrollbar ---------- */
+
+/* the browser's own scrollbars are hidden everywhere (no empty strip at the edge) ... */
+html,
+.about {
+  scrollbar-width: none;           /* Firefox */
+}
+
+::-webkit-scrollbar {              /* Chrome, Edge, Safari */
+  display: none;
+}
+
+/* ... and scrollbar.js draws this thin bar instead, which only shows while scrolling */
+.scrollbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 20;
+  width: 8px;
+  height: 100%;
+  background: #fefff0;              /* track */
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+
+.scrollbar.is-visible {
+  opacity: 1;
+  transition-duration: 0.15s;
+}
+
+.scrollbar__thumb {
+  width: 100%;
+  border-radius: 8px;
+  background: #fd9d24;             
+}
+
+/* ---------- Background ---------- */
+
+/* #bg {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 54%,
+      #b9d847 0%,
+      #c6df55 30%,
+      #d3e76a 55%,
+      rgba(226, 238, 134, 0) 80%),
+    radial-gradient(ellipse 95% 85% at 50% 52%,
+      #dcea78 0%,
+      #e8f198 60%,
+      #f4f7cf 100%);
+} */
+
+/* watercolour paper grain */
+#bg::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  opacity: 1;
+  background-image: url("assets/bg-lanidng-page.png");
+  background-repeat: no-repeat;
+  background-size: 100vw 100vh;
+}
+
+/* ---------- Background rain ---------- */
+
+/* the rain canvas (bg-rain.js): fixed behind the ants and the leaf nest, never takes clicks */
+#rain-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#rain-bg canvas {
+  display: block;
+}
+
+/* ---------- Canvas stage ---------- */
+
+#stage {
+  position: fixed;
+  inset: 0;
+}
+
+#stage canvas {
+  display: block;
+}
+
+/* ---------- Scene 2: leaf nest + text ---------- */
+
+/* covers the screen and centres the nest; the text sits in the corners.
+   Hidden at first: sketch.js sets its opacity / visibility / scale while scrolling,
+   fading it in once the NEST ants have scattered. */
+#art1-container {
+  position: fixed;
+  inset: 0;
+  z-index: 2;                       /* above scene 3, so this scene's text sits on top of scene 3's yellow leaf */
+  overflow: hidden;                 /* keeps big content inside this scene's own screen */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;             /* never blocks clicks on the page */
+}
+
+/* the leaf image, with the ant colonies canvas (nest-ants.js) stacked on top */
+#nest-art {
+  position: relative;
+  height: 90vh;
+  max-width: 90vw;
+  aspect-ratio: 1094 / 1061;        /* the leaf image's proportions */
+}
+
+#nest-art img,
+#nest-art canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* the colonies canvas takes clicks (a click on a red/yellow leaf patch tears it);
+   the rest of scene 2 lets clicks through */
+#nest-art canvas {
+  pointer-events: auto;
+}
+
+/* the text layer: covers the screen, the paragraphs are pinned to its corners
+   with the 64px layout margin */
+.art1-text-container {
+  --margin: 64px;
+  position: absolute;
+  inset: 0;
+}
+
+.art1-text {
+  position: absolute;
+  max-width: 420px;
+  margin: 0;
+  color: #0d0d0d;
+  font-family: "Sarabun", system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.4;
+}
+
+/* top left corner: a staggered poem.
+   The block is as wide as its longest line (the first one); every other line
+   is placed with a % of that width, so the layout keeps its shape at any font size. */
+#art1-text-top-left {
+  top: var(--margin);
+  left: var(--margin);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--margin));
+  font-size: clamp(18px, 1.6vw, 30px);
+  text-align: left;
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.4;
+}
+
+#art1-text-top-left .line {
+  display: block;                   /* one line each */
+}
+
+#art1-text-top-left .line--right {
+  text-align: right;                /* "on the same tree", "at the same time": flush right */
+}
+
+#art1-text-top-left .line--indent-1 {
+  padding-left: 16%;                /* "yet never, ever" */
+  font-weight: 700;
+}
+
+#art1-text-top-left .line--indent-2 {
+  padding-left: 26%;                /* "experience the same" */
+}
+
+#art1-text-top-left .line--end {
+  padding-right: 19%;               /* "conditions.": ends under "the same" */
+  text-align: right;
+}
+
+/* bottom right corner */
+#art1-text-corner-right {
+  right: var(--margin);
+  bottom: var(--margin);
+  text-align: right;
+}
+
+
+/* Scene 3 */
+#art2-container{
+  width:100vw;
+  height:100vh;
+  --margin:64px;
+}
+#img-art2-container{
+  width:100vw;
+  height:100vh;
+  position:relative;
+}
+
+#art2-green-leaf{
+  position: absolute;
+  height: 1041.981px;
+  bottom: -50vh;
+  left:5vh;
+  transform: rotate(-39.753deg) scale(1.25);
+  aspect-ratio: 59/161;
+}
+
+#art2-yellow-leaf{
+  position: absolute;
+  height: 600px;
+  top:-18vh;
+  right:5vh;
+  transform: rotate(16.228deg) scaleX(-1);
+  z-index:1;
+}
+
+/* phones: the nest fills most of the width */
+@media (max-width: 760px) {
+  #nest-art {
+    height: auto;
+    width: 90vw;
+    max-height: 60vh;
+  }
+
+  .art1-text-container {
+    --margin: 24px;
+  }
+  
+
+  .art1-text {
+    max-width: 70vw;
+    font-size: 16px;
+  }
+}
+
+/* ---------- Scene 3: art2 ---------- */
+
+/* covers the screen with its text in the middle; hidden until sketch.js fades it in on scroll */
+#art2-container {
+  position: fixed;
+  inset: 0;
+  z-index: 1;                       /* below scene 2 (see #art1-container) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  overflow: visible;                /* not clipped, like a normal web page: a leaf sticking out above this
+                                       scene (the yellow leaf, top: -20vw) overlaps scene 2 while it scrolls in */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#art2-container p {
+  max-width: 900px;
+  margin: 0;
+  color: #0d0d0d;
+  font-family: "Sarabun", system-ui, sans-serif;
+  font-size: clamp(24px, 3vw, 56px);
+  font-weight: 300;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* ---------- Scene 4: art3 ---------- */
+
+/* covers the screen: a visual in the middle, text in the corners; hidden until sketch.js fades it in */
+#art3-container {
+  --margin: 64px;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;                 /* keeps big content inside this scene's own screen */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* the middle visual: put an <img> (or a canvas) in .art3-visual */
+.art3-visual {
+  position: relative;
+  height: 70vh;
+  max-width: 90vw;
+}
+
+.art3-visual img {
+  display: block;
+  height: 100%;
+  width: auto;
+}
+
+.art3-text-container {
+  position: absolute;
+  inset: 0;
+}
+
+.art3-text {
+  position: absolute;
+  max-width: 420px;
+  margin: 0;
+  color: #0d0d0d;
+  font-family: "Sarabun", system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 300;
+  line-height: 1.4;
+}
+
+#art3-text-top-left {
+  top: var(--margin);
+  left: var(--margin);
+}
+
+#art3-text-bottom-right {
+  right: var(--margin);
+  bottom: var(--margin);
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  #art3-container {
+    --margin: 24px;
+  }
+
+  .art3-text {
+    max-width: 70vw;
+    font-size: 16px;
+  }
+}
+
+/* ---------- Leaf hover label ---------- */
+
+/* small shape that follows the mouse over the leaf nest (nest-ants.js moves it and sets the text).
+   It sits outside #art1-container, because that one is scaled while it fades in. */
+.leaf-hover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  aspect-ratio: 278 / 131;           /* the shape images' proportions */
+  background: center / contain no-repeat;
+  font-family: "Sarabun", system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 300;                  /* light */
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.leaf-hover.is-visible {
+  opacity: 1;
+}
+
+/* green leaf */
+.leaf-hover.is-safe {
+  background-image: url("assets/mouse-area-hover.png");
+  color: #3f5a10;
+}
+
+/* red / yellow leaf */
+.leaf-hover.is-weak {
+  background-image: url("assets/mouse-weak-area-hover.png");
+  color: #fffbe8;
+}
+
+/* ---------- Info button ---------- */
+
+/* drawn by the ants on the canvas; this box is the click target, and the ants
+   fill whatever position and size you give it here (reload the page after editing) */
+#info {
+  /* position: bottom-right, 64px layout margin on a 1920px laptop, 24px minimum on small screens.
+     fixed (like the ants' canvas), so the ants always find it on screen, even if the page reloads while scrolled */
+  position: fixed;
+  right: clamp(24px, 5vw, 40px);
+  bottom: clamp(24px, 5vw, 40px);
+
+  /* size: 90px wide at 1920px, scaling down to 55% on small screens; height follows the image ratio */
+  width: clamp(93.5px, 8.854vw, 90px);
+  aspect-ratio: 170 / 114;
+
+  padding: 0;
+  border: 0;
+  border-radius: 45%;
+  background: none;
+  cursor: pointer;
+}
+
+#info:focus-visible {
+  outline: 2px solid #bd0a0a;
+  outline-offset: 6px;
+}
+
+/* ---------- About panel ---------- */
+
+/* full-screen panel on the laptop grid: 12 columns, 64px side/vertical margins, 20px gutter */
+.about {
+  --margin: 64px;
+  width: 100vw;
+  height: 100vh;
+  --ink: #fd9d24;   /* orange, same as the ants */
+  --line: #fd9d24;
+
+  position: fixed;
+  justify-content: center;
+  inset: 0;
+  z-index: 10;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: var(--margin);
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--ink);
+  font-family: "Sarabun", system-ui, sans-serif;
+
+  /* the page turns text selection off for the canvas; allow it here */
+  -webkit-user-select: text;
+  user-select: text;
+
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.about[hidden] {
+  display: none;
+}
+
+.about.is-open {
+  opacity: 1;
+}
+
+/* close button: the info blob, drawn by ants on its own small canvas (about.js).
+   about.js gives it the same position and size as #info, so it appears where the info button was. */
+.about__close {
+  position: fixed;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 45%;
+  background: none;
+  cursor: pointer;
+}
+
+.about__close canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.about__close:focus-visible {
+  outline: 2px solid #bd0a0a;
+  outline-offset: 6px;
+}
+
+/* ----- two columns on the 12-column grid -----
+   left (SDG 11 intro): 5 columns | 1 empty column as the gap | right (project + team): 6 columns */
+.about__cols {
+  --gutter: 20px;
+  --col: calc((100% - 11 * var(--gutter)) / 12);
+
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--col) + 2 * var(--gutter));
+}
+
+.about__intro {
+  flex: 0 0 calc(5 * var(--col) + 4 * var(--gutter));
+  min-width: 0;
+}
+
+
+.about__list {
+  flex: 1;
+  min-width: 0;
+}
+
+/* image area in the SDG 11 intro (grey until an image is put in) */
+.about__media {
+  aspect-ratio: 646 / 272;
+  margin-bottom: 24px;
+  background: #d9d9d9;
+}
+
+.about__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ----- one section: number, title, +, divider ----- */
+
+.about__item {
+  margin-bottom: 96px;
+}
+
+/* the last section adds no space of its own, so the bottom margin is exactly the panel's 64px */
+.about__item:last-child {
+  margin-bottom: 0;
+}
+
+.about__head {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 20px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--line);
+  list-style: none;          /* hide the default disclosure triangle */
+  cursor: pointer;
+}
+
+/* the intro is always open: its heading is not clickable */
+.about__intro .about__head {
+  cursor: inherit;                 /* the normal cursor image, not the hand */
+}
+
+.about__head::-webkit-details-marker {
+  display: none;
+}
+
+/* the number sits on its own line above the title (in the flow, so the first one starts exactly at the 64px top margin) */
+.about__num {
+  flex-basis: 100%;
+  margin-bottom: 24px;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.about__title {
+  margin: 0;
+  font-family: "JBT-1", "Sarabun", system-ui, sans-serif;
+  font-size: 62px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+/* + in the JBT font; it turns a quarter (45°, into an ×) when the section opens */
+.about__icon {
+  flex: none;
+  font-family: "JBT-1", "Sarabun", system-ui, sans-serif;
+  font-size: 62px;
+  line-height: 1;
+  transition: transform 0.35s ease;
+}
+
+.about__icon::before {
+  content: "+";
+}
+
+.about__item[open] .about__icon {
+  transform: rotate(45deg);
+}
+
+/* ----- section content ----- */
+
+.about__body {
+  max-width: 640px;
+  padding: 24px 12px 0;
+  font-size: 18px;
+  font-weight: 300;
+  line-height: 1.4;
+}
+
+/* the SDG 11 intro fills its column, image flush with the line above */
+.about__intro .about__body {
+  max-width: none;
+  padding: 48px 0 0;
+}
+
+.about__body p {
+  margin: 0 0 16px;
+}
+
+/* ----- small screens: smaller margins and number ----- */
+
+@media (max-width: 760px) {
+  .about {
+    --margin: 24px;
+  }
+
+  /* columns stack: SDG 11 first, then project and team */
+  .about__cols {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 64px;
+  }
+
+  .about__num {
+    margin-bottom: 12px;
+    font-size: 16px;
+  }
+
+  .about__title {
+    flex: 1;
+    font-size: 40px;
+  }
+
+  .about__icon {
+    font-size: 40px;
+  }
+}

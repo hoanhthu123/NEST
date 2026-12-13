@@ -1,0 +1,25 @@
+/* ==========================================================================
+   tablet.css — tablets and small laptops (761px to 1024px wide)
+   Loaded after style.css and before phone.css; only the rules that change on tablets are here.
+   ========================================================================== */
+
+@media (min-width: 761px) and (max-width: 1024px) {
+  /* ---------- Scene 3: leaves at about 3/4 of their laptop size ---------- */
+  #art2-green-leaf {
+    height: 780px;
+    bottom: -40vh;
+    left: 2vh;
+  }
+
+  #art2-yellow-leaf {
+    height: 450px;
+    top: -14vh;
+    right: 3vh;
+  }
+
+  /* ---------- Scenes 2 and 4: a little less space around the corner text ---------- */
+  .art1-text-container,
+  #art3-container {
+    --margin: 40px;
+  }
+}

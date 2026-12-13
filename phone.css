@@ -1,0 +1,74 @@
+/* ==========================================================================
+   phone.css — phones (screens up to 760px wide)
+   Loaded after style.css and tablet.css; only the rules that change on phones are here.
+   ========================================================================== */
+
+@media (max-width: 760px) {
+  /* ---------- Scene 2: the leaf nest is bigger than the screen and runs a little past both side edges,
+     so the ants on it are easier to see (the ant canvas follows the nest's size, so dots and trails grow too) ---------- */
+  #nest-art {
+    width: 125vw;                   /* ← nest width on phones: 125% of the screen width (lower = smaller) */
+    height: auto;
+    max-width: none;                /* lets it be wider than the screen (style.css caps it at 90vw) */
+    flex-shrink: 0;                 /* keep its full size inside the centred scene */
+  }
+
+  .art1-text-container {
+    --margin: 24px;
+  }
+
+  .art1-text {
+    max-width: 70vw;
+    font-size: 16px;
+  }
+
+  /* ---------- Scene 3: smaller leaves, pushed a little past the edges so they don't cover the text ---------- */
+  #art2-green-leaf {
+    height: 420px;
+    bottom: -20vh;
+    left: -10vw;
+    transform: rotate(-39.753deg) scale(1);   /* a new transform replaces the old one, so the rotation is repeated */
+  }
+
+  #art2-yellow-leaf {
+    height: 300px;
+    top: -10vh;
+    right: -6vw;
+  }
+
+  /* ---------- Scene 4 ---------- */
+  #art3-container {
+    --margin: 24px;
+  }
+
+  .art3-text {
+    max-width: 70vw;
+    font-size: 16px;
+  }
+
+  /* ---------- About panel: smaller margins, columns stacked, smaller numbers and titles ---------- */
+  .about {
+    --margin: 24px;
+  }
+
+  /* columns stack: SDG 11 first, then project and team */
+  .about__cols {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 64px;
+  }
+
+  .about__num {
+    margin-bottom: 12px;
+    font-size: 16px;
+  }
+
+  .about__title {
+    flex: 1;
+    font-size: 40px;
+  }
+
+  .about__icon {
+    font-size: 40px;
+  }
+}
