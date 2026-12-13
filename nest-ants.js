@@ -1082,6 +1082,7 @@
       ctx.restore();
     }
 
+    
     function drawAnts(ctx) {
       const cs = sim.cs, half = cs * 0.5;
       for (const type of COLONY_TYPES) {
