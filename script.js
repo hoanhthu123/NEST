@@ -204,6 +204,7 @@
       thumb.style.transform = `translateY(${(top / (total - view)) * (view - h)}px)`;
       return true;
     }
+    
 
     (isPage ? window : scroller).addEventListener("scroll", () => {
       if (!update()) return;
