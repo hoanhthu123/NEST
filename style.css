@@ -18,7 +18,6 @@
 
 html{
   margin: 0;
-  /* background: rgb(254, 255, 240); */
   cursor: url("assets/mouse-cursor.png") 6 4, auto;
   width: 10px;
   height: auto;
@@ -288,7 +287,6 @@ html,
   pointer-events: auto;
 }
 
-/* the text layer covers the whole scene, so the text can be pinned to its corner */
 /* the corner text block: bottom-right corner, --margin (64px) from the edges; its lines stack inside it */
 .art2-text-container{
   position: absolute;
