@@ -2,9 +2,9 @@
 // A small box in the top-left corner then shows the frames per second and any JavaScript error,
 // so problems can be seen on a phone, where there is no developer console.
 // Without ?debug this file does nothing.
-
 (() => {
   if (!/[?&]debug\b/.test(location.search)) return;
+  const buildTag = ((document.currentScript && document.currentScript.src) || "").split("v=")[1];
   const lines = [];
   let box = null, fps = 0;
   function show() {
@@ -15,8 +15,12 @@
         "white-space:pre-wrap;font:11px/1.35 monospace;color:#fff;background:rgba(0,0,0,.72);pointer-events:none;";
       document.body.appendChild(box);
     }
-    box.textContent = "fps " + fps + "  " + innerWidth + "×" + innerHeight + " @" + (devicePixelRatio || 1) +
-      "\n" + (typeof p5 === "undefined" ? "p5 NOT LOADED\n" : "") + lines.slice(-8).join("\n");
+    // build: the ?v= number of this file in index.html (shows which version the phone really runs)
+    const build = buildTag || "?";
+    const fix = typeof p5 === "undefined" ? "p5 NOT LOADED"
+      : "iPhone fix " + (String(p5.prototype.createCanvas).includes("data-hidden") ? "on" : "OFF");
+    box.textContent = "build " + build + "  fps " + fps + "  " + innerWidth + "×" + innerHeight + " @" + (devicePixelRatio || 1) +
+      "\n" + fix + (lines.length ? "\n" : "") + lines.slice(-8).join("\n");
   }
   addEventListener("error", e => {
     const where = e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : " (failed to load: " + (e.target && (e.target.src || e.target.href)) + ")";
