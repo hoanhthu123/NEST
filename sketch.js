@@ -335,6 +335,7 @@ function build() {
     addAnt(hx, hy, null, 0);
     const a = parts[parts.length - 1];
     a.diss = bf;                                                 // loosened ants wander further
+    if (inBtn(b.x, b.y)) a.btn = 1;                              // part of the info button (script.js copies these)
     if (b.edge) {
       a.edge = 1;
       // loose ants milling just outside the stroke, so the outline frays like a real crowd
@@ -342,6 +343,7 @@ function build() {
         const r = step * (1 + Math.abs(gauss()) * 1.6);
         addAnt(b.x + b.ox * r + gauss() * step, b.y + b.oy * r + gauss() * step, null, 0);
         parts[parts.length - 1].edge = 1;
+        if (inBtn(b.x, b.y)) parts[parts.length - 1].btn = 1;
       }
     }
   }
@@ -503,6 +505,16 @@ function thinIfSlow() {
   }
 }
 
+// Radius of one dot on screen: the size of the leaf-nest ants (window.ANT_LOOK from nest-ants.js;
+// normal ants or smaller scouts) times DOT_SIZE. Also used by the About close button (script.js).
+// DOT_SIZE can be one number or a [min, max] range (then SIZE_STEPS sizes spread over the range).
+function dotRadius(scout, sz) {
+  const L = window.ANT_LOOK, k = L ? L.scale() : 1;
+  const [lo, hi] = Array.isArray(DOT_SIZE) ? DOT_SIZE : [DOT_SIZE, DOT_SIZE];
+  const f = SIZE_STEPS > 1 ? lo + (hi - lo) * sz / (SIZE_STEPS - 1) : lo;
+  return (scout ? (L ? L.scoutRadius : 1.7) : (L ? L.antRadius : 2.4)) * k * f;
+}
+
 function windowResized() { resizeCanvas(windowWidth, windowHeight); if (typo && info) build(); }
 
 function draw() {
@@ -529,11 +541,6 @@ function draw() {
   // Ants are drawn as round dots exactly the size of the ants on the leaf nest (window.ANT_LOOK from
   // nest-ants.js: normal ants and smaller scouts, scaled like there). To keep 25,000 dots fast they are
   // drawn in batches: one path per colour, dot size and opacity step (opacity rounded to 8 steps).
-  const L = window.ANT_LOOK, k = L ? L.scale() : 1;
-  // DOT_SIZE can be one number or a [min, max] range (then SIZE_STEPS sizes spread over the range)
-  const [lo, hi] = Array.isArray(DOT_SIZE) ? DOT_SIZE : [DOT_SIZE, DOT_SIZE];
-  const sizeOf = i => (SIZE_STEPS > 1 ? lo + (hi - lo) * i / (SIZE_STEPS - 1) : lo);
-  const base = [(L ? L.antRadius : 2.4) * k, (L ? L.scoutRadius : 1.7) * k];
   const STEPS = 8, batches = [];
   let gone = false;
   for (const p of parts) {
@@ -590,7 +597,7 @@ function draw() {
     const pts = batches[key];
     if (!pts) continue;
     const step = key % STEPS, rest = (key - step) / STEPS, sz = rest % SIZE_STEPS, kind = (rest - sz) / SIZE_STEPS;
-    const c = kind >> 1, r = base[kind & 1] * sizeOf(sz);
+    const c = kind >> 1, r = dotRadius(kind & 1, sz);
     ctx.globalAlpha = (step + 1) / STEPS;
     ctx.fillStyle = INK[c];
     ctx.beginPath();
