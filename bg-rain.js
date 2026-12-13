@@ -2,7 +2,6 @@
 // Each drop falls away from the viewer: it starts large and soft near the "camera",
 // then shrinks and slides toward the point on the ground it will hit (perspective).
 // Where it lands, a ring spreads out as a perfect circle (the ground is seen flat-on).
-// Now and then there is a thunderclap: a soft flash and a short burst of heavier rain.
 //
 // Runs as its own p5 instance (so it doesn't clash with sketch.js) on a transparent canvas
 // inside #rain-bg, which sits behind everything else (style.css). It never takes clicks.
@@ -12,14 +11,12 @@
 
   // ---------- settings ----------
   const GOLD = [212, 222, 111];      // #d4de6f — colour of the drops, ripples and splashes
-  const CREAM = [255, 244, 207];     // thunder flash
   const AREA_PER_DROP = 30000;       // screen px² per drop: higher = fewer drops (was 8000)
   const CAM = 10;                    // camera height (same units as drop height)
   const TOP = 8.6;                   // drops start this high (close to the camera)
 
   new p5((p) => {
     let drops = [], rings = [], splashes = [];
-    let flash = 0, nextThunder = 0, storm = 0;
 
     const dropCount = () => Math.round((p.width * p.height) / AREA_PER_DROP);
 
@@ -28,7 +25,6 @@
       p.pixelDensity(1);              // thin faint lines: normal resolution is enough, and much lighter
       p.frameRate(30);                // the rain moves by elapsed time, so 30 fps looks the same at half the work
       for (let i = 0; i < dropCount(); i++) drops.push(newDrop(p.random(0, TOP)));
-      nextThunder = p.millis() + p.random(6000, 14000);
     };
 
     p.windowResized = () => p.resizeCanvas(p.windowWidth, p.windowHeight);
@@ -59,8 +55,6 @@
       const dt = Math.min(3, p.deltaTime / 16.67);
       p.clear();                                           // transparent: only the rain
 
-      thunder();
-
       // ripples on the ground (underneath the falling rain)
       p.noFill();
       for (let i = rings.length - 1; i >= 0; i--) {
@@ -90,13 +84,12 @@
       }
 
       // falling drops: streaks that point toward the centre and shrink as they fall
-      const want = dropCount() * (1 + storm * 1.5);
+      const want = dropCount();
       while (drops.length < want) drops.push(newDrop(p.random(TOP * 0.7, TOP)));
-      storm = Math.max(0, storm - 0.002 * dt);
 
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i];
-        d.z -= d.v * dt * (1 + storm * 0.5);
+        d.z -= d.v * dt;
         if (d.z <= 0) {
           land(d.gx, d.gy);
           if (drops.length > want) { drops.splice(i, 1); continue; }
@@ -110,14 +103,6 @@
         p.strokeWeight(0.6 + head.f * 0.35);
         p.stroke(GOLD[0], GOLD[1], GOLD[2], 255 * d.a * (1 - near * 0.65));
         p.line(tail.x, tail.y, head.x, head.y);
-      }
-
-      // thunder flash over the rain
-      if (flash > 0.01) {
-        p.noStroke();
-        p.fill(CREAM[0], CREAM[1], CREAM[2], 70 * flash);
-        p.rect(0, 0, p.width, p.height);
-        flash *= 0.86;
       }
     };
 
@@ -137,20 +122,6 @@
         const ang = p.random(p.TWO_PI), r = p.random(4, 12);
         splashes.push({ x, y, dx: Math.cos(ang) * r, dy: Math.sin(ang) * r, t: 0 });
       }
-    }
-
-    // ---------- thunder (automatic only; clicks are left to the page) ----------
-    function thunder() {
-      if (p.millis() > nextThunder) {
-        strike();
-        nextThunder = p.millis() + p.random(9000, 20000);
-      }
-    }
-
-    function strike() {
-      flash = 1;
-      storm = Math.min(1, storm + 0.8);
-      setTimeout(() => { flash = Math.max(flash, 0.6); }, 140);   // a second flicker
     }
   });
 })();
