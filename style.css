@@ -21,6 +21,17 @@ html{
   cursor: url("assets/mouse-cursor.png") 6 4, auto;
   width: 10px;
   height: auto;
+
+  /* The page's own background, under the watercolour image (#bg). Phones show it above and below the page:
+     behind the browser's address bar and toolbar, and when the page is pulled past its top or bottom.
+     Same colours as the edges of bg-lanidng-page.png: light green at the sides, beige-white in the middle.
+     (100vw wide because this element is only 10px wide; repeated down the whole page.) */
+  background:
+    linear-gradient(90deg,
+      #cfdd76 0%, #dfe79c 12%, #eff3d0 25%, #f8f9e9 42%,
+      #f8f9e9 58%, #eef2c8 75%, #dfe79c 88%, #cfdd76 100%)
+    0 0 / 100vw 100% repeat-y,
+    #f8f9e9;
 }
 
 body {
