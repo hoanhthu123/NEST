@@ -371,6 +371,7 @@ function fitBudget(list, max) {
   return out;
 }
 
+
 function addAnt(x, y, stream, u, loose) {
   const ang = Math.atan2(y - center.y, x - center.x);
   const out = stream ? Math.atan2(stream.pts[stream.pts.length - 1].y - center.y, stream.pts[stream.pts.length - 1].x - center.x) : ang;
