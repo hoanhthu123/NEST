@@ -4,6 +4,8 @@
  * Click (or tap) a yellow leaf: it disappears, and its ants walk over to the big green leaf in the
  * bottom-left corner (#art2-green-leaf) and join one of the 1–2 groups of blue ants already living there,
  * roaming around with them like ants. Leaves nobody clicks fade away after a while.
+ * Some ants of every group (blue or yellow alike) keep walking over to the other groups and back,
+ * along shared routes, so the groups are joined by blue trails like the colonies on the leaf nest.
  *
  * Runs as its own p5 instance on a transparent canvas inside #art2-ants (covering the scene).
  * It starts fresh each time the scene appears and pauses while it is hidden.
@@ -46,6 +48,16 @@
     blueColors: ['rgb(23, 130, 177)', 'rgb(81, 164, 194)'],   // dark blue, light blue (one per group)
     groupRadius: [40, 70],      // px: how far a group's ants roam from its centre (on a 900px-tall screen)
     roamSpeed: 90,              // px per second while roaming with the group (fallback)
+    // trips between the groups (like the ants travelling between colonies on the leaf nest):
+    // any ant, blue or yellow, may walk to another group, stay there a while and walk back home.
+    // They all use the same few routes, so the blue trails join the groups together.
+    travellers: 0.35,           // share of the ants that make trips
+    travelPace: 0.6,            // walking speed between groups, as a share of the leaf nest's travelling speed
+    roamPace: 0.75,             // speed while roaming with a group, as a share of the leaf nest's milling speed
+    restTime: [2, 7],           // s an ant stays home between trips
+    visitTime: [2.5, 6],        // s it stays with the group it visits
+    routeBend: 0.15,            // how much a route between two groups curves (share of its length)
+    routeLane: 5,               // px an ant walks beside the route's centre line (on a 900px-tall screen)
     margin: 0.08,               // keep new leaves this share of the screen away from the edges
   };
 
@@ -70,18 +82,30 @@
     let clicks = 0, clicksNeeded = 5;   // yellow leaves clicked so far, and how many it takes to show the text
     let leaves = [], ants = [], groups = [], nextPop = 0, t = 0, running = false, S = 1;
     let trailLayer = null, routeLayer = null, greenFadeAccum = 0, blueFadeAccum = 0, freshTrails = [];
+    let G = null;                       // the green leaf's shape this frame (read once per frame, see greenShape)
+    let routes = new Map();             // the route between each pair of groups, made the first time it is used
 
     p.setup = () => {
       const cnv = p.createCanvas(p.windowWidth, p.windowHeight).parent(host);
+      lastW = p.windowWidth;
       p.pixelDensity(Math.min(2, window.devicePixelRatio || 1));
       cnv.elt.addEventListener('pointerdown', onPointerDown);
     };
-    p.windowResized = () => { p.resizeCanvas(p.windowWidth, p.windowHeight); reset(); };   // also rebuilds the trail layers
+    // A new width (rotating, resizing the window) starts the scene over. A new height only (on phones the
+    // address bar slides in and out while scrolling) keeps everything and just resizes the canvas and trail layers.
+    let lastW = 0;
+    p.windowResized = () => {
+      const widthChanged = Math.abs(p.windowWidth - lastW) > 1;
+      lastW = p.windowWidth;
+      p.resizeCanvas(p.windowWidth, p.windowHeight);
+      if (widthChanged || !trailLayer) reset();
+      else { trailLayer = makeLayer(); routeLayer = makeLayer(); freshTrails = []; }
+    };
 
     const visible = () => parseFloat(scene.style.opacity) || 0;
     const ease = (x) => x * x * (3 - 2 * x);
     function reset() {
-      leaves = []; ants = []; groups = []; t = 0; nextPop = 0.6;
+      leaves = []; ants = []; groups = []; routes = new Map(); t = 0; nextPop = 0.6;
       // the corner text starts hidden and appears after 5–6 clicked yellow leaves (starts over with the scene)
       clicks = 0;
       clicksNeeded = Math.floor(p.random(CONFIG.clicksToShowText[0], CONFIG.clicksToShowText[1] + 1));
@@ -108,6 +132,7 @@
 
       const ctx = p.drawingContext;
       drawLeaves(ctx);
+      G = greenShape();                                                // read from the page once per frame
       moveAnts(dt);
       updateTrails();
       ctx.drawImage(trailLayer, 0, 0, p.width, p.height);
@@ -219,14 +244,46 @@
       return insideLeaf({ ...g, len: g.len + pad * 2, w: g.w + pad * 2 }, x, y);
     }
 
+    // The real outline of the green leaf, read once from its image (opaque pixels = leaf), so the ants
+    // stay on the leaf itself, not just inside the ellipse around it (a leaf is narrower near its tips).
+    // If the image can't be read (e.g. the page is opened straight from disk), the ellipse is used instead.
+    let leafMask = null;
+    function readLeafMask() {
+      if (leafMask !== null || !greenLeaf.complete || !greenLeaf.naturalWidth) return;
+      try {
+        const mw = 160, mh = Math.max(1, Math.round(mw * greenLeaf.naturalHeight / greenLeaf.naturalWidth));
+        const c = document.createElement('canvas'); c.width = mw; c.height = mh;
+        const g = c.getContext('2d');
+        g.drawImage(greenLeaf, 0, 0, mw, mh);
+        const d = g.getImageData(0, 0, mw, mh).data, a = new Uint8Array(mw * mh);
+        for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 140 ? 1 : 0;
+        leafMask = { w: mw, h: mh, a };
+      } catch (e) { leafMask = false; }
+    }
+
+    // is (x, y) on the green leaf, at least `margin` px in from its edge?
+    function onGreen(x, y, margin = 0, g = G || greenShape()) {
+      readLeafMask();
+      const pts = margin > 0 ? [[x, y], [x + margin, y], [x - margin, y], [x, y + margin], [x, y - margin]] : [[x, y]];
+      if (!leafMask) return pts.every(([px, py]) => insideLeaf({ ...g, len: g.len * 0.94, w: g.w * 0.9 }, px, py));
+      const c = Math.cos(g.angle), s = Math.sin(g.angle);
+      return pts.every(([px, py]) => {
+        const dx = px - g.x, dy = py - g.y;
+        const u = (dx * c + dy * s) / g.w + 0.5, v = (-dx * s + dy * c) / g.len + 0.5;   // 0…1 across / along the image
+        if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+        return leafMask.a[((v * leafMask.h) | 0) * leafMask.w + ((u * leafMask.w) | 0)] === 1;
+      });
+    }
+
     // a random spot on the visible part of the green leaf
     // a random spot on the green leaf at least `edge` px inside the screen (so a group there is fully seen);
     // null if none is found
+    // (and with the group's area on the leaf itself)
     function greenSpot(spread = 0.4, edge = 20) {
       const g = greenShape();
       for (let k = 0; k < 60; k++) {
         const [x, y] = leafPoint(g, p.random(-spread, spread), p.random(-0.75 * spread, 0.75 * spread));
-        if (x > edge && y > edge && x < p.width - edge && y < p.height - edge) return [x, y];
+        if (x > edge && y > edge && x < p.width - edge && y < p.height - edge && onGreen(x, y, edge * 0.8, g)) return [x, y];
       }
       return null;
     }
@@ -252,6 +309,95 @@
       a.heading = Math.atan2(ty - a.y, tx - a.x);
     }
 
+    // an ant becomes a member of group g (its home): it roams there, and some members make trips
+    function joinGroup(a, g, firstRest) {
+      a.state = 'grouped'; a.group = g; a.home = g;
+      a.traveller = p.random() < CONFIG.travellers;
+      a.timer = firstRest != null ? firstRest : p.random(...CONFIG.restTime);
+      a.wigglePhase = p.random(Math.PI * 2);
+    }
+
+    // ---------- trips between groups ----------
+    // The route between two groups: a gently curved line between their centres, the same for every ant
+    // (stored once per pair), so the trails of all the travellers pile up into one path, like on the nest.
+    function routeBetween(A, B) {
+      const key = A.id < B.id ? A.id + '-' + B.id : B.id + '-' + A.id;
+      let pts = routes.get(key);
+      if (!pts) {
+        const [P, Q] = A.id < B.id ? [A, B] : [B, A];
+        const dx = Q.x - P.x, dy = Q.y - P.y, d = Math.hypot(dx, dy) || 1;
+        const n = Math.max(6, Math.round(d / 6));
+        // a curve whose every point (with room for the lanes) is on the leaf; else a straight line
+        const curve = bend => {
+          const cx = (P.x + Q.x) / 2 - dy / d * bend, cy = (P.y + Q.y) / 2 + dx / d * bend, out = [];
+          for (let i = 0; i <= n; i++) {
+            const u = i / n, v = 1 - u;
+            out.push({ x: v * v * P.x + 2 * v * u * cx + u * u * Q.x, y: v * v * P.y + 2 * v * u * cy + u * u * Q.y });
+          }
+          return out;
+        };
+        const room = (CONFIG.routeLane + 3) * Math.max(0.7, S);
+        pts = curve((p.random() - 0.5) * 2 * CONFIG.routeBend * d);
+        if (!pts.every(q => onGreen(q.x, q.y, room))) pts = curve(0);
+        for (let i = 0; i <= n; i++) {                                 // the sideways direction at each point
+          const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+          pts[i].nx = -(b.y - a.y) / l; pts[i].ny = (b.x - a.x) / l;
+        }
+        pts.from = P;
+        routes.set(key, pts);
+      }
+      return pts.from === A ? pts : pts.slice().reverse();
+    }
+
+    // sets off from its current group to `to`, joining the route at the point nearest to it
+    function startTrip(a, to) {
+      a.state = 'travel'; a.to = to; a.route = routeBetween(a.group, to);
+      const half = Math.ceil(a.route.length / 2);
+      let best = 0, bd = Infinity;
+      for (let i = 0; i < half; i++) { const d = Math.hypot(a.route[i].x - a.x, a.route[i].y - a.y); if (d < bd) { bd = d; best = i; } }
+      a.ri = best;
+      a.lane = (p.random() - 0.5) * 2 * CONFIG.routeLane * Math.max(0.7, S);
+    }
+
+    // walking along the route, like a travelling ant on the nest: it steers toward a point a little ahead
+    // on the route (in its own lane), turning a bit at a time, with a sway and some random wander
+    function travel(a, dt) {
+      const R = a.route, k = Math.max(0.7, S);
+      // skip route points that are close or already behind the ant (aiming back at them made it loop)
+      while (a.ri < R.length - 1) {
+        const q = R[a.ri], n = R[a.ri + 1];
+        const behind = (q.x - a.x) * (n.x - q.x) + (q.y - a.y) * (n.y - q.y) < 0;
+        if (behind || Math.hypot(q.x - a.x, q.y - a.y) < 14 * k) a.ri++; else break;
+      }
+      const q = R[a.ri], last = a.ri === R.length - 1;
+      const lane = last ? 0 : a.lane;
+      const tx = q.x + q.nx * lane, ty = q.y + q.ny * lane;
+      let diff = Math.atan2(ty - a.y, tx - a.x) - a.heading;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      a.wigglePhase += 0.3 + p.random(0.2);
+      a.heading += Math.max(-0.16, Math.min(0.16, diff)) + Math.sin(a.wigglePhase) * 0.06 + p.random(-0.07, 0.07);
+      const v = LOOK().travelPxPerSec() * CONFIG.travelPace * a.speedMul * dt;
+      let nx = a.x + Math.cos(a.heading) * v, ny = a.y + Math.sin(a.heading) * v;
+      if (!onGreen(nx, ny, 3 * k)) {                                   // about to step off the leaf: back toward the route
+        a.heading = Math.atan2(q.y - a.y, q.x - a.x);
+        nx = a.x + Math.cos(a.heading) * v; ny = a.y + Math.sin(a.heading) * v;
+      }
+      a.x = nx; a.y = ny;
+      // arrived: roams with that group for a while (a visit), or is home again and rests
+      if (last && Math.hypot(a.to.x - a.x, a.to.y - a.y) < a.to.r * 0.6) {
+        a.state = 'grouped'; a.group = a.to; a.route = null;
+        a.timer = a.to === a.home ? p.random(...CONFIG.restTime) : p.random(...CONFIG.visitTime);
+      }
+    }
+
+    // a member at its group (home or visiting) counts down; then it leaves on a trip or heads home
+    function maybeLeave(a, dt) {
+      if (!a.traveller || groups.length < 2 || (a.timer -= dt) > 0) return;
+      if (a.group !== a.home) return startTrip(a, a.home);              // visit over: back home
+      const others = groups.filter(g => g !== a.home);
+      startTrip(a, others[Math.floor(p.random(others.length))]);       // any other group, whatever its colour
+    }
+
     // ---------- blue groups on the green leaf ----------
     // 1–2 groups placed on the visible part of the green leaf, apart from each other; their ants roam about
     function makeBlueGroups() {
@@ -270,15 +416,17 @@
           if (best && bestD > 2.5 * r) break;                          // far enough apart to read as separate groups
         }
         if (!best) best = greenSpot(0.45, 10) || [greenShape().x, greenShape().y];
-        const g = { x: best[0], y: best[1], r, color: CONFIG.blueColors[i % CONFIG.blueColors.length] };
+        const g = { id: i, x: best[0], y: best[1], r, color: CONFIG.blueColors[i % CONFIG.blueColors.length] };
         groups.push(g);
         const count = Math.floor(p.random(CONFIG.antsPerBlueGroup[0], CONFIG.antsPerBlueGroup[1] + 1));
         for (let j = 0; j < count; j++) {
           const ang = p.random(Math.PI * 2), rr = p.random(0, g.r);
           const x = g.x + Math.cos(ang) * rr, y = g.y + Math.sin(ang) * rr;
-          ants.push({ state: 'grouped', group: g, x, y, px: x, py: y, heading: p.random(Math.PI * 2),
+          const a = { x, y, px: x, py: y, heading: p.random(Math.PI * 2),
             ...antLook(p), color: g.color,
-            phase: p.random(1000), blue: true, groupedAt: 0 });
+            phase: p.random(1000), blue: true, groupedAt: 0 };
+          joinGroup(a, g, p.random(1, CONFIG.restTime[1]));            // first trips start at different times
+          ants.push(a);
         }
       }
     }
@@ -288,18 +436,19 @@
     // slows down near it, and turns back if it is about to walk off the green leaf.
     function roam(a) {
       const g = a.group, k = Math.max(0.7, S);
-      const tt = t * 0.18;
-      const tx = g.x + (p.noise(a.phase, tt) - 0.5) * 2.6 * g.r;
-      const ty = g.y + (p.noise(a.phase + 50, tt) - 0.5) * 2.6 * g.r;
+      const tt = t * 0.14;
+      let tx = g.x + (p.noise(a.phase, tt) - 0.5) * 2.6 * g.r;
+      let ty = g.y + (p.noise(a.phase + 50, tt) - 0.5) * 2.6 * g.r;
+      // a roaming point off the leaf is pulled in toward the group's centre (like the nest's wander points)
+      for (let f = 0.8; f > 0 && !onGreen(tx, ty, 4 * k); f -= 0.2) { tx = g.x + (tx - g.x) * f; ty = g.y + (ty - g.y) * f; }
       let diff = Math.atan2(ty - a.y, tx - a.x) - a.heading;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      a.heading += Math.max(-0.18, Math.min(0.18, diff)) + p.random(-0.25, 0.25);
+      a.heading += Math.max(-0.18, Math.min(0.18, diff)) + p.random(-0.2, 0.2);
       const d = Math.hypot(tx - a.x, ty - a.y);
       const L = LOOK();                                                // the nest's milling pace, slowing near the point
-      const v = L.walkPxPerSec() * a.speedMul * Math.max(L.settleMinSpeed, Math.min(1, d / L.settlePx())) * Math.min(0.05, p.deltaTime / 1000);
+      const v = L.walkPxPerSec() * CONFIG.roamPace * a.speedMul * Math.max(L.settleMinSpeed, Math.min(1, d / L.settlePx())) * Math.min(0.05, p.deltaTime / 1000);
       let nx = a.x + Math.cos(a.heading) * v, ny = a.y + Math.sin(a.heading) * v;
-      const gl = greenShape();
-      if (!insideLeaf({ ...gl, len: gl.len * 0.94, w: gl.w * 0.9 }, nx, ny)) {   // stay on the green leaf
+      if (!onGreen(nx, ny, 3 * k)) {                                   // stay on the green leaf
         a.heading = Math.atan2(g.y - a.y, g.x - a.x) + p.random(-0.4, 0.4);
         nx = a.x + Math.cos(a.heading) * v; ny = a.y + Math.sin(a.heading) * v;
       }
@@ -314,8 +463,9 @@
           const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
           const step = LOOK().travelPxPerSec() * a.speedMul * dt;          // the nest's travelling pace
           if (d <= step) {                                             // arrived: joins the group and roams with it
-            a.state = a.group ? 'grouped' : 'settled'; a.groupedAt = t;
+            a.groupedAt = t;
             a.hx = a.tx; a.hy = a.ty; a.wx = a.wy = 0;
+            if (a.group) joinGroup(a, a.group); else a.state = 'settled';
             continue;
           }
           // walk toward the spot with a small side-to-side wiggle, like an ant
@@ -325,6 +475,9 @@
           a.heading = Math.atan2(dy, dx);
         } else if (a.state === 'grouped') {
           roam(a);
+          maybeLeave(a, dt);
+        } else if (a.state === 'travel') {
+          travel(a, dt);
         } else {
           // on a leaf: a short random walk around its spot
           a.wh += p.random(-0.6, 0.6);
@@ -395,7 +548,7 @@
         if (a.state === 'onLeaf' && !a.leaf.gone && t - a.leaf.born < CONFIG.popTime * 0.5) continue;   // still faint
         const d = Math.hypot(a.x - a.px, a.y - a.py);
         if (d < 0.02 || d > 40) continue;
-        (a.state === 'walking' ? batch.route : batch.worker).push([a.px, a.py, a.x, a.y]);
+        (a.state === 'walking' || a.state === 'travel' ? batch.route : batch.worker).push([a.px, a.py, a.x, a.y]);
       }
       freshTrails.push(batch);
       while (freshTrails.length > CONFIG.trailFrames) {                // old enough: onto the fading layers
