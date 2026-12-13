@@ -36,6 +36,20 @@
     right: -6vw;
   }
 
+  /* the text sits in the middle of the screen, centred, instead of in the bottom-right corner
+     (where it ran over the green leaf and its ants) */
+  .art2-text-container {
+    top: 50%;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+    width: calc(100vw - 48px);       /* 24px from each side */
+    max-width: 320px;
+    text-align: center;
+    text-wrap: balance;              /* lines of about equal length, no single word left on a line */
+  }
+
   /* ---------- Scene 4 ---------- */
   #art3-container {
     --margin: 24px;
