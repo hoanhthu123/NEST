@@ -421,8 +421,24 @@ function setup() {
   cnv.parent("stage");
   pixelDensity(Math.min(1.5, window.devicePixelRatio || 1));   // capped at 1.5: much less to draw on sharp screens
   const img = document.getElementById("typo"), ib = document.getElementById("info-img");
-  Promise.all([img.decode(), ib.decode()]).then(() => {
+  // Starts as soon as both images are ready. Not img.decode() alone: on some phones (iPhone Safari) it can
+  // fail or never finish for these hidden images, and then the NEST never appeared.
+  Promise.all([imageReady(img), imageReady(ib)]).then(() => {
     typo = loadTypo(img); info = makeMask(ib); build(); t0 = millis();
+  });
+}
+
+// resolves once the <img> has its pixels: already loaded, its load event, or decode(), whichever comes first
+// (a failed decode() is ignored; the load event or the check every 100 ms still gets there)
+function imageReady(img) {
+  return new Promise(resolve => {
+    const ok = () => img.complete && img.naturalWidth > 0;
+    if (ok()) return resolve();
+    let timer = 0;
+    const done = () => { if (!ok()) return; clearInterval(timer); resolve(); };
+    img.addEventListener("load", done);
+    if (img.decode) img.decode().then(done, () => {});
+    timer = setInterval(done, 100);
   });
 }
 
@@ -515,7 +531,14 @@ function dotRadius(scout, sz) {
   return (scout ? (L ? L.scoutRadius : 1.7) : (L ? L.antRadius : 2.4)) * k * f;
 }
 
-function windowResized() { resizeCanvas(windowWidth, windowHeight); if (typo && info) build(); }
+// Phones fire a resize every time the browser's address bar slides in or out while scrolling.
+// The canvas follows at once, but the (heavy) re-layout of the ants waits until the resizing has stopped.
+let rebuildTimer = 0;
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+  clearTimeout(rebuildTimer);
+  rebuildTimer = setTimeout(() => { if (typo && info) build(); }, 250);
+}
 
 function draw() {
   if (aboutEl && !aboutEl.hidden) return;   // the About panel covers the screen: no need to animate behind it
