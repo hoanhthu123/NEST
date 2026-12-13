@@ -2,6 +2,7 @@
 // A small box in the top-left corner then shows the frames per second and any JavaScript error,
 // so problems can be seen on a phone, where there is no developer console.
 // Without ?debug this file does nothing.
+
 (() => {
   if (!/[?&]debug\b/.test(location.search)) return;
   const lines = [];
