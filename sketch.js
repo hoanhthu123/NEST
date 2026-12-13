@@ -28,12 +28,12 @@ let info = null;        // the info button blob from assets/info-button-landingp
 const infoEl = document.getElementById("info");
 const aboutEl = document.getElementById("about");
 
-// Slow laptops: after the intro the frame time is measured; if it stays above SLOW_FRAME_MS (below ~40 fps),
-// a random 30% of the ants is removed (nothing moves or jumps, some ants just go), down to KEEP_AT_LEAST
-// of the original number. Fast computers keep them all.
+// Slow laptops: after the intro the frame time is measured (the middle value of every 120 frames, so brief
+// hitches don't count). If it is above SLOW_FRAME_MS (below ~40 fps) twice in a row, a random 30% of the ants
+// fades out over about a second, down to KEEP_AT_LEAST of the original number. Fast computers keep them all.
 const SLOW_FRAME_MS = 25;
 const KEEP_AT_LEAST = 0.4;
-let frameTimes = [], startCount = 0;
+let frameTimes = [], startCount = 0, slowRuns = 0;
 // The page timeline, in screen heights of scrolling (1 = scrolling down one full screen):
 //   0 → 1  the NEST ants scatter; the first scene (#art1-container, the leaf nest) fades in at the end
 //   1 → 2  the leaf nest stays on screen
@@ -491,10 +491,16 @@ function setScene(el, opacity, scale, shiftVh) {
 function thinIfSlow() {
   if (millis() - t0 < 5000) { frameTimes = []; startCount = parts.length; return; }   // let the intro finish first
   frameTimes.push(deltaTime);
-  if (frameTimes.length < 60) return;
-  const avg = frameTimes.reduce((n, v) => n + v, 0) / frameTimes.length;
+  if (frameTimes.length < 120) return;
+  // the middle frame time of the last 120 frames: a few slow frames (a hitch, a burst of work elsewhere) don't count
+  const median = frameTimes.slice().sort((u, v) => u - v)[frameTimes.length >> 1];
   frameTimes = [];
-  if (avg > SLOW_FRAME_MS && parts.length * 0.7 >= startCount * KEEP_AT_LEAST) parts = parts.filter(() => rnd() < 0.7);
+  slowRuns = median > SLOW_FRAME_MS ? slowRuns + 1 : 0;
+  // only when it has been slow twice in a row: 30% of the ants fade out over about a second (see draw)
+  if (slowRuns >= 2 && parts.length * 0.7 >= startCount * KEEP_AT_LEAST) {
+    slowRuns = 0;
+    for (const p of parts) if (p.out === undefined && rnd() < 0.3) p.out = 1;
+  }
 }
 
 function windowResized() { resizeCanvas(windowWidth, windowHeight); if (typo && info) build(); }
@@ -529,7 +535,9 @@ function draw() {
   const sizeOf = i => (SIZE_STEPS > 1 ? lo + (hi - lo) * i / (SIZE_STEPS - 1) : lo);
   const base = [(L ? L.antRadius : 2.4) * k, (L ? L.scoutRadius : 1.7) * k];
   const STEPS = 8, batches = [];
+  let gone = false;
   for (const p of parts) {
+    if (p.out !== undefined && (p.out -= 0.02) <= 0) { gone = true; continue; }   // thinned out: fading away
     let x, y, a = p.a;
     if (p.stream) {
       if (p.wait > 0) p.wait--;                                  // stopped: sniffing / touching antennae
@@ -571,11 +579,13 @@ function draw() {
       y += p.ey * dist + Math.cos(d * 5 + p.ph) * p.swirl * 40 * d;
       a *= 1 - ease(clamp01((d - 0.25) / 0.6));
     }
+    if (p.out !== undefined) a *= p.out;
     if (a < 0.02) continue;
     const step = Math.max(0, Math.min(STEPS - 1, Math.round(a * STEPS) - 1));   // opacity step 0 … STEPS-1
     const key = ((p.c * 2 + p.scout) * SIZE_STEPS + p.sz) * STEPS + step;
     (batches[key] || (batches[key] = [])).push(x, y);
   }
+  if (gone) parts = parts.filter(p => !(p.out <= 0));
   for (let key = 0; key < batches.length; key++) {
     const pts = batches[key];
     if (!pts) continue;
